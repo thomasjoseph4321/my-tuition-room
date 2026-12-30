@@ -1,0 +1,23 @@
+[
+  {
+    "question_id": "obj-1-q1",
+    "question": "What do we call nutrition in which plants make their own food?",
+    "answer": "autotrophic nutrition",
+    "accepted": ["autotrophic", "autotroph"],
+    "hints": ["Auto means self.", "Plants prepare food themselves."]
+  },
+  {
+    "question_id": "obj-2-q1",
+    "question": "What gas do plants take in for photosynthesis?",
+    "answer": "carbon dioxide",
+    "accepted": ["co2", "carbon dioxide gas"],
+    "hints": ["It enters through stomata.", "It is not oxygen."]
+  },
+  {
+    "question_id": "obj-3-q1",
+    "question": "Why is Cuscuta called a parasite?",
+    "answer": "it takes food from a host plant",
+    "accepted": ["takes food from host", "depends on a host"],
+    "hints": ["It does not make all its food.", "Look at the host plant."]
+  }
+]

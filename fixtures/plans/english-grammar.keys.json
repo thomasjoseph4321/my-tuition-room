@@ -1,0 +1,23 @@
+[
+  {
+    "question_id": "obj-1-q1",
+    "question": "Every morning the bell ____ at 8. Use the correct present simple form of ring.",
+    "answer": "rings",
+    "accepted": ["ring"],
+    "hints": ["The bell is it.", "Present simple for a habit."]
+  },
+  {
+    "question_id": "obj-2-q1",
+    "question": "Write the past simple of write.",
+    "answer": "wrote",
+    "accepted": [],
+    "hints": ["This verb is irregular."]
+  },
+  {
+    "question_id": "obj-3-q1",
+    "question": "Make a promise sentence using will about revision.",
+    "answer": "i will revise tonight",
+    "accepted": ["i will revise integers tonight", "i will revise"],
+    "hints": ["Use will + base verb."]
+  }
+]

@@ -1,0 +1,32 @@
+# Linux host: declare the GPU device nodes explicitly so containers keep
+# GPU access after `systemctl daemon-reload`.
+x-gpu-devices: &gpu-devices
+  - /dev/nvidia0:/dev/nvidia0
+  - /dev/nvidiactl:/dev/nvidiactl
+  - /dev/nvidia-uvm:/dev/nvidia-uvm
+  - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
+
+x-llm: &llm "gemma4:12b"
+
+services:
+  ollama:
+    devices: *gpu-devices
+    environment:
+      # This host has little RAM: keep model state on the GPU where possible.
+      LLAMA_ARG_CACHE_RAM: "0"
+      LLAMA_ARG_CTX_CHECKPOINTS: "1"
+      LLAMA_ARG_OVERRIDE_TENSOR: "token_embd.weight=CUDA0"
+  n8n:
+    environment:
+      TUITION_LLM_MODEL: *llm
+  speech:
+    devices: *gpu-devices
+  app:
+    # Room to read scanned textbook pages in parallel.
+    cpus: 4.0
+    mem_limit: 1g
+    environment:
+      TUITION_LLM_MODEL: *llm
+      TUITION_EMBED_KEEP_ALIVE: 60m
+      TUITION_HOST_RAM_MIN_MIB: "400"
+      TUITION_MAX_UPLOAD_MB: "100"

@@ -1,0 +1,90 @@
+{
+  "name": "ingest-chapter",
+  "active": true,
+  "settings": { "executionOrder": "v1", "saveDataSuccessExecution": "none", "saveDataErrorExecution": "none" },
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "ingest-chapter", "responseMode": "responseNode", "options": {} },
+      "id": "wh-ingest",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "ingest-chapter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "token-ingest",
+              "leftValue": "={{ $json.headers['x-tuition-token'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_TOKEN }}",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-token-ingest",
+      "name": "CheckToken",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8080/internal/parse",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Internal-Token", "value": "={{$env.TUITION_INTERNAL_TOKEN}}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chapterId: $json.body.chapterId || $json.body.documentId || $('Webhook').item.json.body.chapterId || $('Webhook').item.json.body.documentId }) }}"
+      },
+      "id": "http-parse",
+      "name": "ParsePreview",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, -80]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, jobId: $('Webhook').item.json.body.jobId, preview: $json.chapter || $json, status: 'parsed' } }}"
+      },
+      "id": "respond-ingest",
+      "name": "RespondOk",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [700, -80]
+    },
+    {
+      "parameters": { "respondWith": "json", "responseCode": 401, "responseBody": "={ \"error\": \"unauthorized\" }" },
+      "id": "respond-deny-ingest",
+      "name": "RespondDeny",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [460, 120]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "CheckToken", "type": "main", "index": 0 }]] },
+    "CheckToken": {
+      "main": [
+        [{ "node": "ParsePreview", "type": "main", "index": 0 }],
+        [{ "node": "RespondDeny", "type": "main", "index": 0 }]
+      ]
+    },
+    "ParsePreview": { "main": [[{ "node": "RespondOk", "type": "main", "index": 0 }]] }
+  }
+}

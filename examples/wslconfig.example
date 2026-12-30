@@ -1,0 +1,11 @@
+# EXAMPLE ONLY. Do not copy over an existing %USERPROFILE%\.wslconfig without review.
+# After changing this file, WSL must be restarted: wsl --shutdown
+# Ask before applying. Swap is emergency protection, not extra model memory.
+
+[wsl2]
+memory=4GB
+swap=2GB
+processors=2
+
+[experimental]
+autoMemoryReclaim=gradual

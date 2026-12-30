@@ -1,0 +1,106 @@
+{
+  "name": "plan-chapter",
+  "active": true,
+  "settings": { "executionOrder": "v1", "saveDataSuccessExecution": "none", "saveDataErrorExecution": "none" },
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "plan-chapter", "responseMode": "responseNode", "options": {} },
+      "id": "wh-plan",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "plan-chapter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "token-plan",
+              "leftValue": "={{ $json.headers['x-tuition-token'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_TOKEN }}",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-token-plan",
+      "name": "CheckToken",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8080/internal/parse",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Internal-Token", "value": "={{$env.TUITION_INTERNAL_TOKEN}}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chapterId: $json.body.chapterId || $('Webhook').item.json.body.chapterId }) }}"
+      },
+      "id": "http-sections",
+      "name": "LoadSections",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, -80]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $env.TUITION_LLM_MODEL, stream: false, keep_alive: '60m', options: { num_ctx: 4096, num_predict: 600 }, format: 'json', messages: [ { role: 'system', content: 'Plan the full chapter from ALL ordered sections. JSON: objectives, unmappedSectionIds.' }, { role: 'user', content: JSON.stringify($json.sections || $json) } ] }) }}",
+        "options": { "timeout": 120000 }
+      },
+      "id": "http-ollama-plan",
+      "name": "OllamaPlan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, -80]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, plan: (typeof $json.message.content === 'string' ? JSON.parse($json.message.content) : $json.message.content) } }}"
+      },
+      "id": "respond-plan",
+      "name": "RespondOk",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [940, -80]
+    },
+    {
+      "parameters": { "respondWith": "json", "responseCode": 401, "responseBody": "={ \"error\": \"unauthorized\" }" },
+      "id": "respond-deny-plan",
+      "name": "RespondDeny",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [460, 120]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "CheckToken", "type": "main", "index": 0 }]] },
+    "CheckToken": {
+      "main": [
+        [{ "node": "LoadSections", "type": "main", "index": 0 }],
+        [{ "node": "RespondDeny", "type": "main", "index": 0 }]
+      ]
+    },
+    "LoadSections": { "main": [[{ "node": "OllamaPlan", "type": "main", "index": 0 }]] },
+    "OllamaPlan": { "main": [[{ "node": "RespondOk", "type": "main", "index": 0 }]] }
+  }
+}

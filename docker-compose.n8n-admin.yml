@@ -1,0 +1,16 @@
+# Optional: publish n8n admin UI on loopback only.
+# docker compose -f docker-compose.yml -f docker-compose.n8n-admin.yml up -d
+services:
+  n8n:
+    ports:
+      - "127.0.0.1:5678:5678"
+
+  # Same GPU device fix as docker-compose.override.yml, which -f skips.
+  ollama:
+    devices: &gpu-devices
+      - /dev/nvidia0:/dev/nvidia0
+      - /dev/nvidiactl:/dev/nvidiactl
+      - /dev/nvidia-uvm:/dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
+  speech:
+    devices: *gpu-devices

@@ -1,0 +1,9 @@
+.git
+data
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+app/frontend/dist
+.env
+*.md
+tests

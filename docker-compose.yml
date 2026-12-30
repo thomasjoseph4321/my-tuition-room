@@ -1,0 +1,203 @@
+name: my-tuition-room
+
+networks:
+  tuition:
+    driver: bridge
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    image: my-tuition-room-app:1.0.0
+    restart: unless-stopped
+    networks: [tuition]
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      TUITION_DATA_DIR: /data
+      TUITION_OLLAMA_URL: http://ollama:11434
+      TUITION_QDRANT_URL: http://qdrant:6333
+      TUITION_SPEECH_URL: http://speech:8090
+      TUITION_N8N_WEBHOOK_BASE: http://n8n:5678/webhook
+      TUITION_N8N_API: http://n8n:5678
+      TUITION_LLM_CONTEXT: "4096"
+      TUITION_LLM_KEEP_ALIVE: 60m
+    volumes:
+      - ./data/app:/data
+      - ./fixtures:/fixtures:ro
+      - ./prompts:/prompts:ro
+      - ./n8n/workflows:/n8n-workflows:ro
+    mem_limit: 512m
+    cpus: 1.0
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      n8n:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+      speech:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 25s
+
+  n8n:
+    image: n8nio/n8n:3.7.6
+    restart: unless-stopped
+    networks: [tuition]
+    env_file:
+      - .env
+    environment:
+      N8N_HOST: n8n
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: "none"
+      EXECUTIONS_DATA_SAVE_ON_ERROR: "none"
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "false"
+      EXECUTIONS_DATA_SAVE_ON_PROGRESS: "false"
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "1"
+      NODE_OPTIONS: --max-old-space-size=512
+      GENERIC_TIMEZONE: Asia/Kolkata
+      TZ: Asia/Kolkata
+      WEBHOOK_URL: http://n8n:5678/
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_SECURE_COOKIE: "false"
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    restart: unless-stopped
+    networks: [tuition]
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__STORAGE__PERFORMANCE__MAX_SEARCH_THREADS: "1"
+      QDRANT__STORAGE__PERFORMANCE__MAX_OPTIMIZATION_THREADS: "1"
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  ollama:
+    image: ollama/ollama:0.40.26
+    restart: unless-stopped
+    networks: [tuition]
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_QUEUE: "4"
+      OLLAMA_CONTEXT_LENGTH: "4096"
+      OLLAMA_KEEP_ALIVE: 60m
+      OLLAMA_DEBUG: "0"
+      # Keep compiled GPU kernels across container restarts.
+      CUDA_CACHE_PATH: /root/.ollama/cuda-cache
+      CUDA_CACHE_MAXSIZE: "1073741824"
+      # Limit the prompt cache held in system RAM (default is 8 GiB).
+      LLAMA_ARG_CACHE_RAM: "256"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 20s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
+
+  speech:
+    build:
+      context: ./speech
+      dockerfile: Dockerfile
+    image: my-tuition-room-speech:1.0.0
+    restart: unless-stopped
+    networks: [tuition]
+    volumes:
+      - ./data/speech:/models
+    environment:
+      SPEECH_DATA_DIR: /models
+      SPEECH_DEVICE: cuda
+      SPEECH_ALLOW_CPU: "0"
+      WHISPER_MODEL: small
+      SPEECH_PRELOAD: "1"
+      SPEECH_PRELOAD_VOICES: en
+      SPEECH_VOICE: female
+      WHISPER_COMPUTE: int8_float16
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      LD_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu:/usr/local/nvidia/lib:/usr/local/nvidia/lib64
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+
+  ocr:
+    profiles: ["ocr"]
+    build:
+      context: ./ocr
+      dockerfile: Dockerfile
+    image: my-tuition-room-ocr:1.0.0
+    restart: "no"
+    networks: [tuition]
+    volumes:
+      - ./data/app:/data
+    environment:
+      OCR_DATA_DIR: /data
+    mem_limit: 384m
+    cpus: 1.0
+
+  init-models:
+    profiles: ["init"]
+    image: ollama/ollama:0.40.26
+    networks: [tuition]
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama pull qwen2.5:7b-instruct-q4_K_M
+        ollama pull bge-m3
+        ollama list
+    depends_on:
+      - ollama

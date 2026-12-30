@@ -1,0 +1,192 @@
+{
+  "name": "tutor-turn",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tutor-turn",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wh-tutor",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "tutor-turn"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "token-tutor",
+              "leftValue": "={{ $json.headers['x-tuition-token'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_TOKEN }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-token",
+      "name": "CheckToken",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body.ollamaRequest) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "http-ollama",
+      "name": "OllamaTutor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8080/internal/validate-turn",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.TUITION_INTERNAL_TOKEN}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sessionId: $('Webhook').item.json.body.sessionId, turn: (typeof $json.message.content === 'string' ? JSON.parse($json.message.content) : $json.message.content) }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-validate",
+      "name": "ValidateTurn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "id": "respond-ok",
+      "name": "RespondOk",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseCode": 401,
+        "responseBody": "={ \"error\": \"unauthorized\" }"
+      },
+      "id": "respond-deny",
+      "name": "RespondDeny",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        460,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "CheckToken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CheckToken": {
+      "main": [
+        [
+          {
+            "node": "OllamaTutor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RespondDeny",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OllamaTutor": {
+      "main": [
+        [
+          {
+            "node": "ValidateTurn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ValidateTurn": {
+      "main": [
+        [
+          {
+            "node": "RespondOk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

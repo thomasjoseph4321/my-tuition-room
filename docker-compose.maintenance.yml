@@ -1,0 +1,14 @@
+# Minimal maintenance profile: library and parent area only.
+name: my-tuition-room
+
+services:
+  app:
+    depends_on: []
+  n8n:
+    profiles: ["full"]
+  qdrant:
+    profiles: ["full"]
+  ollama:
+    profiles: ["full"]
+  speech:
+    profiles: ["full"]

@@ -1,0 +1,72 @@
+[
+  {
+    "question_id": "obj-1-q1",
+    "question": "Start at minus three and move five steps right. Where do you land?",
+    "answer": "2",
+    "accepted": ["two", "+2"],
+    "partial": [
+      {
+        "answer": "-2",
+        "misconception": "stopped_after_one_step",
+        "feedback": "After one step from minus three you are at minus two.",
+        "next_hint": "Count the remaining four steps to the right.",
+        "subquestion": "After one step from minus three, where are you? Then count the remaining four steps."
+      }
+    ],
+    "misconceptions": [
+      {
+        "answer": "-8",
+        "name": "moved_left",
+        "feedback": "You moved left. Adding a positive number moves us right.",
+        "hint": "Start at -3 and take one step right.",
+        "subquestion": "After one step from minus three, where are you?"
+      }
+    ],
+    "hints": [
+      "Adding a positive number moves right.",
+      "From -3, one step right is -2.",
+      "Then take four more steps: -1, 0, 1, 2."
+    ]
+  },
+  {
+    "question_id": "obj-2-q1",
+    "question": "What is (-3) + 5?",
+    "answer": "2",
+    "accepted": ["two"],
+    "partial": [],
+    "misconceptions": [
+      {
+        "answer": "-8",
+        "name": "moved_left",
+        "feedback": "A positive addend moves right, not left.",
+        "hint": "Start at -3 and move five steps right."
+      }
+    ],
+    "hints": ["Start at -3.", "Move five steps right."]
+  },
+  {
+    "question_id": "obj-3-q1",
+    "question": "What is 4 - 7?",
+    "answer": "-3",
+    "accepted": ["minus 3", "negative 3"],
+    "partial": [],
+    "misconceptions": [
+      {
+        "answer": "3",
+        "name": "ignored_sign",
+        "feedback": "4 is smaller than 7, so the result is negative.",
+        "hint": "Rewrite as 4 + (-7)."
+      }
+    ],
+    "hints": ["Subtracting 7 is adding -7.", "Start at 4 and move 7 steps left."]
+  },
+  {
+    "question_id": "obj-4-q1",
+    "question": "Find (-4) + (-1).",
+    "answer": "-5",
+    "accepted": ["minus 5"],
+    "partial": [],
+    "misconceptions": [],
+    "hints": ["Both numbers are negative.", "Move further left from -4."]
+  }
+]
